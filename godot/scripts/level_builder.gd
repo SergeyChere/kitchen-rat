@@ -710,6 +710,11 @@ func _sink_water(n: Node3D) -> void:
 	var sz := Vector3(0.66 * n.scale.x, 0.14, 0.46 * n.scale.z)
 	var z := add_zone(SinkWater, "Sink water", bottom, sz, rad_to_deg(n.rotation.y)) as SinkWater
 	z.setup(surface.y)
+	var drip := Drip.new()  # round 23: the tap drips into it
+	drip.name = "Drip"
+	decor.add_child(drip)
+	drip.global_position = n.to_global(Vector3(0, 1.0, -0.17))
+	drip.setup(surface.y)
 
 
 func furn_piece(path: String, x: float, y: float, rot: float, surface: String, w := 0.0, d := 0.0, h := 0.0) -> Node3D:
@@ -1476,6 +1481,82 @@ func add_working_clock(at: Vector3, rot_deg: float) -> void:
 	g.clock_hands = hands
 
 
+## Round 23: curtains each side of the window, swaying in the draught. Their inner edges cover a little of the glass
+## and their shadow sways in the moon patch with them (Moonlight), so a gust opens or closes a way across.
+func _curtains(parent: Node3D, wcx: float, ww: float, top: float, bot: float, z0: float) -> void:
+	var pw := ww * (Moonlight.CURTAIN + 0.14)
+	var ph := (top - bot) + 0.34
+	for side in [1.0, -1.0]:
+		var pmesh := PlaneMesh.new()
+		pmesh.orientation = PlaneMesh.FACE_Z
+		pmesh.size = Vector2(pw, ph)
+		pmesh.subdivide_width = 12
+		pmesh.subdivide_depth = 14
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/curtain.gdshader")
+		mat.set_shader_parameter("side", side)
+		mat.set_shader_parameter("phase", Moonlight.PHASE_L if side > 0.0 else Moonlight.PHASE_R)
+		mat.set_shader_parameter("curtain", Moonlight.CURTAIN)
+		mat.set_shader_parameter("glass_w", ww)
+		mat.set_shader_parameter("panel", Vector2(pw, ph))
+		var mi := MeshInstance3D.new()
+		mi.name = "Curtain"
+		mi.mesh = pmesh
+		mi.material_override = mat
+		parent.add_child(mi)
+		var inner_x: float = wcx - side * (ww / 2.0 - Moonlight.CURTAIN * ww)
+		mi.global_position = Vector3(inner_x - side * pw / 2.0, top + 0.17 - ph / 2.0, z0 + 0.04)
+		g.curtain_mats.append(mat)
+
+
+## Round 23: a wisp of steam over a warm cup (it stops once the cup is knocked over: Game.knock_landed).
+func _steam(b: AABB) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Steam"
+	p.amount = 12
+	p.lifetime = 2.6
+	p.preprocess = 2.6
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = 10.0
+	p.initial_velocity_min = 0.025
+	p.initial_velocity_max = 0.045
+	p.gravity = Vector3(0.006, 0.01, 0.0)  # a slight draught from the window
+	var curve := Curve.new()
+	curve.add_point(Vector2(0.0, 0.4))
+	curve.add_point(Vector2(1.0, 1.6))
+	p.scale_amount_curve = curve
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.0))
+	ramp.set_color(1, Color(1, 1, 1, 0.0))
+	ramp.add_point(0.25, Color(1, 1, 1, 0.22))
+	p.color_ramp = ramp
+	var puff := GradientTexture2D.new()
+	puff.fill = GradientTexture2D.FILL_RADIAL
+	puff.fill_from = Vector2(0.5, 0.5)
+	puff.fill_to = Vector2(1.0, 0.5)
+	puff.width = 32
+	puff.height = 32
+	var g2 := Gradient.new()
+	g2.set_color(0, Color(1, 1, 1, 1))
+	g2.set_color(1, Color(1, 1, 1, 0))
+	puff.gradient = g2
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = puff
+	mat.albedo_color = Color(0.85, 0.88, 0.95)
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var q := QuadMesh.new()
+	q.size = Vector2(0.035, 0.035)
+	q.material = mat
+	p.mesh = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = b.get_center() + Vector3.UP * b.size.y * 0.5
+	return p
+
+
 ## Dust hanging in the moonlight: a few dozen specks drifting inside the shaft from the window down to its
 ## patch on the floor. They only exist where the light is, so the beam reads as a volume of air.
 func _dust_motes(from: Vector3, dir: Vector3, width: float, height: float) -> void:
@@ -1750,6 +1831,13 @@ func _room() -> void:
 		root.add_child(beam)
 		beam.global_position = (lo + hi) / 2.0
 		shaft_mats.append(pm)
+		# round 23: the same patch for the rules (Moonlight): the cat sees her farther in it, the leaves' and the
+		# curtains' shadows drifting through it hide her
+		pm.set_shader_parameter("leaf_noise", Moonlight.texture())
+		pm.set_shader_parameter("curtain", Moonlight.CURTAIN)
+		g.moon_patch = {"sdir": sdir, "wall_z": z0, "win_min": Vector2(wcx - ww / 2.0, bot),
+			"win_size": Vector2(ww, top - bot), "curtain": Moonlight.CURTAIN}
+		_curtains(walls, wcx, ww, top, bot, z0)
 		if Settings.quality != "low" and not OS.get_environment("HIDE").contains("motes"):
 			_dust_motes(Vector3(wcx, (top + bot) / 2.0, z0), sdir, ww, top - bot)
 		# round 3: a living sky outside the window — the moon, clouds drifting past it, branches
@@ -2648,6 +2736,8 @@ func _knockables() -> void:
 		cs.position = b.get_center()
 		body.add_child(cs)
 		g.knockables.append(body)
+		if body.kind in ["cup", "mug"]:
+			body.add_child(_steam(b))
 
 
 const FIND_LABELS := {

@@ -462,6 +462,10 @@ func _run(host: Node) -> void:
 		print("hole at room cm %.0f, %.0f" % [g.hole_point().x * 100.0 + Nights.ROOM_W / 2.0, g.hole_point().z * 100.0 + Nights.ROOM_D / 2.0])
 		host.get_tree().quit()
 		return
+	if name == "moon":  # round 23: the window's moon patch in the rules
+		await _moon(host)
+		host.get_tree().quit()
+		return
 	if name == "journal":  # round 22: the playtest journal
 		await _journal(host)
 		host.get_tree().quit()
@@ -1287,6 +1291,33 @@ func _fuzz(host: Node) -> void:
 
 ## Round 21, night 8: G by the spoon's bowl drops the chicken leg in it; F at the handle flings it off the table in an
 ## arc to the floor by the hole, where she can pick it up again.
+## Round 23: the rules' moon patch (Moonlight) lies on the floor where the window throws it; the leaves' and the
+## curtains' shadows come and go through it; away from it nothing changes for the cat.
+func _moon(host: Node) -> void:
+	await _wait(host, 0.5)
+	var m: Dictionary = g.moon_patch
+	_check("night 1 has a moon patch", not m.is_empty())
+	if m.is_empty():
+		return
+	var wmin: Vector2 = m.win_min
+	var wsz: Vector2 = m.win_size
+	var sdir: Vector3 = m.sdir
+	var mid := Vector3(wmin.x + wsz.x * 0.3, wmin.y + wsz.y * 0.3, float(m.wall_z))  # (off the window's cross)
+	var spot := mid + sdir * (mid.y / -sdir.y)
+	var lit := 0.0
+	var shade := 0.0
+	var edge := Vector3(wmin.x + wsz.x * 0.17, mid.y, mid.z)  # by the left curtain's edge, which sways across it
+	edge += sdir * (edge.y / -sdir.y)
+	for i in 300:
+		lit = maxf(lit, Moonlight.light_at(spot, m, i * 0.1, 1.0, 1.0).x)
+		shade = maxf(shade, Moonlight.light_at(edge, m, i * 0.1, 1.0, 1.0).y)
+	_check("the patch lies on the floor in front of the window", lit > 0.5, "light %.2f at %s" % [lit, spot])
+	_check("the curtain's shadow sways across the patch", shade > 0.5, "shade %.2f" % shade)
+	var away := spot + Vector3(0, 0, 4.0)
+	_check("away from the window: no moon, the cat sees as ever", g.moonlight_at(away) == Vector2.ZERO and is_equal_approx(g.visibility_at(away), 1.0))
+	_check("the sky's clock drives the patch", g.moon_t > 0.0, "t %.2f" % g.moon_t)
+
+
 ## Round 22 (the plan's M1): with the journal on, a night's start, a crumb picked up and delivered, a minute with
 ## nothing done, the cat spotting her and a catch all land in the file, one JSON object per line.
 func _journal(host: Node) -> void:

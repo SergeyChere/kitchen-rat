@@ -349,10 +349,11 @@ func _process(dt: float) -> void:
 		return
 
 	var rat_high := rat.global_position.y >= 0.3
-	var in_cone := dist < _range() and angle_to_rat() < 35.5
+	var vis := G.visibility_at(rat.global_position)  # round 23: farther in the moonlight, nearer in the shadows
+	var in_cone := dist < _range() * vis and angle_to_rat() < 35.5
 	sees = G.grace_t <= 0.0 and not _rat_hidden() and (in_cone or dist < 0.34) and line_of_sight()
 	if sees:
-		alert += dt * (1.3 + (1.0 - dist / 2.6) * 3.0)
+		alert += dt * (1.3 + (1.0 - dist / 2.6) * 3.0) * vis
 		_last = rat.global_position
 		G.add_alarm(dt * 4.0)
 	elif mode != Mode.CHASE and mode != Mode.WATCH:
@@ -363,7 +364,7 @@ func _process(dt: float) -> void:
 
 	if alert >= 1.0 and mode != Mode.CHASE and mode != Mode.WATCH:
 		mode = Mode.WATCH if rat_high else Mode.CHASE
-		G.spotted_by("cat", "close" if dist < 0.34 and not in_cone else ("noise" if _noise_lead else "sight"))
+		G.spotted_by("cat", "close" if dist < 0.34 and not in_cone else ("noise" if _noise_lead else ("moon" if vis > 1.25 else "sight")))
 		_noise_lead = false
 		_lost = 0.0; _watch = 4.0; _repath = 0.0; _sit = 0.0
 		G.add_alarm(6.0)

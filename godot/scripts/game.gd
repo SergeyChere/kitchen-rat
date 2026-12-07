@@ -123,6 +123,11 @@ var _mud := 0.0
 var _light_mul := 1.0
 var _ambient := 1.0
 var _moon_e := 0.5
+var moon_patch := {}   # round 23: the window's moon patch for the rules (Moonlight; level_builder fills it)
+var moon_t := 0.0      # the sky's clock, the same one the patch and the curtains sway by (window_sky.gd)
+var moon_wind := 1.0
+var curtain_mats: Array[ShaderMaterial] = []
+var _moon_told := false
 var moon_cloud := 1.0  # round 3: how much moon the drifting clouds leave (window_sky.gd writes this)
 
 
@@ -657,6 +662,21 @@ func deliver() -> void:
 			break
 
 
+## Round 23: how much of the window's moonlight falls on p (x, 0…1) and how deep in the shadow of the leaves or a
+## curtain inside the patch it lies (y): the sums moon_patch.gdshader draws.
+func moonlight_at(p: Vector3) -> Vector2:
+	if moon_patch.is_empty():
+		return Vector2.ZERO
+	return Moonlight.light_at(p, moon_patch, moon_t, moon_wind, moon_cloud)
+
+
+## How far the cat sees her at p, as a share of its usual range: farther in the moonlight, nearer in the shadows
+## drifting through it.
+func visibility_at(p: Vector3) -> float:
+	var m := moonlight_at(p)
+	return 1.0 + 0.6 * m.x - 0.3 * m.y
+
+
 var _spot_cause := {}  # who spotted her last, and why: "sight", "noise" (came to look, then saw), "close"
 var _spot_told := {}
 
@@ -671,6 +691,7 @@ func spotted_by(who: String, cause: String) -> void:
 		"cat/sight": "The cat saw you! Keep out of its sight: behind and under things",
 		"cat/noise": "The noise brought the cat over, and it saw you",
 		"cat/close": "Too close! The cat sensed you right next to it",
+		"cat/moon": "The cat saw you in the moonlight! The shadows of the leaves hide you",
 		"owner/sight": "The owner saw you!",
 		"dog/sight": "The dog found you!",
 	}.get(key, "")
@@ -718,6 +739,9 @@ func knock_landed(k: Knockable, at: Vector3) -> void:
 	var breaks := k.kind == "cup" and at.y < 0.2  # a mug that hits the floor breaks
 	print_verbose("knock landed ", k.kind, " at ", at)
 	PlaytestLog.progress("item_used", {"kind": k.kind, "how": "knock", "at": PlaytestLog.xz(at)})
+	var steam := k.get_node_or_null("Steam") as CPUParticles3D
+	if steam:
+		steam.emitting = false  # the cup spilled: no more steam
 	noise(at, 4.6, "Crash!" if breaks else k.sound(), true, -1.0, true)
 	var loud := clampf(remap(k._speed, 1.2, 4.0, -8.0, 2.0), -8.0, 2.0)  # harder hit, louder
 	Sfx.play("crash" if breaks else KNOCK_SND.get(k.kind, "thud"), at, loud)
@@ -837,6 +861,9 @@ func _process(dt: float) -> void:
 	fade = move_toward(fade, _fade_to, dt / 0.35)
 	if state == "play":
 		PlaytestLog.tick(dt, rat.global_position)
+		if not _moon_told and cat and cat.awake() and moonlight_at(rat.global_position).x > 0.5:
+			_moon_told = true
+			toast("In the moonlight the cat sees you from afar. The shadows of the leaves hide you")
 	if state == "backdrop":
 		_tick_backdrop(dt)
 		return

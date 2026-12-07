@@ -339,6 +339,11 @@ func _chip(g: Game) -> Array:
 	if g.dog and g.dog.sees: return ["The dog sees you!", BAD]
 	for z in g.sleepers:
 		if z.sees_rat(): return ["Spotted!", BAD]
+	var lit := g.moonlight_at(r.global_position)  # round 23: the moon patch is where the cat sees you from afar
+	if lit.x > 0.5:
+		return ["In the moonlight", Color(0.72, 0.82, 1.0)]
+	if lit.y > 0.5:
+		return ["In the leaves' shadow", Color(0.6, 0.88, 0.48)]
 	if r.global_position.y >= 0.3:
 		if g.owner_ai.in_room(): return ["Up high, but the owner can reach you", Color(0.95, 0.76, 0.3)]
 		return ["Up high: the cat can’t reach you", Color.WHITE]

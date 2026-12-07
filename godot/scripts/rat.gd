@@ -182,6 +182,7 @@ func _land_fx(drop: float) -> void:
 const STUN_DROP := 0.85   # falls higher than this daze her for a moment
 var _stun := 0.0
 var _teeter := 0.0
+var _prev_yaw := 0.0  # round 23: for leaning into turns
 var _teeter_cd := 0.0
 var _pre_slide := Vector3.ZERO
 var tail: TailSway
@@ -756,6 +757,11 @@ func _physics_process(dt: float) -> void:
 			model.rotation.x += deg_to_rad(8.0) * (_teeter / 0.45)  # nose down, peering over
 		elif _stun > 0.0:
 			roll = sin(Time.get_ticks_msec() * 0.006) * 10.0 * clampf(_stun, 0.0, 1.0)
+		# round 23 (the player: "the animation looks cheap"): she leans into her turns, more the faster she runs
+		var dyaw := wrapf(rotation.y - _prev_yaw, -PI, PI) / maxf(dt, 0.001)
+		_prev_yaw = rotation.y
+		if is_on_floor() and moving():
+			roll += clampf(-dyaw * clampf(move_speed / run_speed, 0.25, 1.0) * 6.0, -13.0, 13.0)
 		model.rotation.z = lerp_angle(model.rotation.z, deg_to_rad(roll), clampf(dt * 16.0, 0.0, 1.0))
 	_update_surface()
 	_find_jump_target()

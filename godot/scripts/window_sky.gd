@@ -213,6 +213,13 @@ func _tree_mesh(rng: RandomNumberGenerator) -> ArrayMesh:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _game:  # round 23: one clock for the leaves and curtains on the screen and in the rules (Moonlight)
+		_game.moon_t = _t
+		for sm in _shaft_mats:
+			if sm is ShaderMaterial:
+				(sm as ShaderMaterial).set_shader_parameter("t", _t)
+		for cm in _game.curtain_mats:
+			cm.set_shader_parameter("t", _t)
 	var cover := 0.0
 	for c in _clouds:
 		var n := c.node as Node3D
@@ -236,6 +243,10 @@ func _process(dt: float) -> void:
 		# gusts: the wind rises and falls every half-minute or so
 		var gust := 0.75 + 0.45 * maxf(0.0, sin(_t * 0.21)) * (0.6 + 0.4 * sin(_t * 0.53 + 1.1))
 		(_tree.material_override as ShaderMaterial).set_shader_parameter("wind", gust)
+		if _game:
+			_game.moon_wind = gust
+			for cm in _game.curtain_mats:
+				cm.set_shader_parameter("wind", gust)
 		for sm in _shaft_mats:
 			if sm is ShaderMaterial:
 				(sm as ShaderMaterial).set_shader_parameter("wind", gust)
