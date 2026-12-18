@@ -33,7 +33,7 @@
  "threats": [],
  "starTip": "The cat is faster and sharper now",
  "openFood": true,
- "tvOff": true,
+ "tvOff": false,
  "storm": false,
  "blackout": 0,
  "pups": [],

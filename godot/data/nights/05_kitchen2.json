@@ -34,7 +34,7 @@
  "starTip": "The cat is faster and sharper now",
  "openFood": false,
  "tvOff": false,
- "storm": false,
+ "storm": true,
  "blackout": 0,
  "pups": [],
  "pupAge": 0,
