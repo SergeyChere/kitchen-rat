@@ -495,6 +495,7 @@ static func _setup_input() -> void:
 	_key("fetch", [KEY_R], -1, [JOY_BUTTON_DPAD_UP])
 	_key("drop", [KEY_G], -1, [JOY_BUTTON_B])
 	_key("view", [KEY_V], -1, [JOY_BUTTON_RIGHT_STICK])
+	_key("tasks", [KEY_TAB], -1, [JOY_BUTTON_DPAD_DOWN])  # round 24: hold to see the hints and side tasks
 	_key("look_left", [], -1, [], JOY_AXIS_RIGHT_X, -1.0)
 	_key("look_right", [], -1, [], JOY_AXIS_RIGHT_X, 1.0)
 	_key("look_up", [], -1, [], JOY_AXIS_RIGHT_Y, -1.0)

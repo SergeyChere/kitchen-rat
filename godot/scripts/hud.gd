@@ -375,11 +375,22 @@ const MUTED := Color(0.6, 0.6, 0.63)
 
 ## The task panel, as in the prototype: small and quiet. The goal with its bar, tasks just done (yellow ✔, fading),
 ## ONE current main task (yellow badge with its number, and its hint), then the side tasks in green.
+var _task_step := -9
+var _task_since := 0
+
+
 func _draw_tasks(g: Game, H: float) -> void:
 	var w := 330.0
 	var tw := w - 24.0 - 29.0  # text width right of the badge
 	var t := g.tasks
 	var goal := int(g.night.get("goal", 10))
+	# round 24 (the player: the picture gets stale): the step's hint and the side tasks show for a while when the
+	# step changes, or while Tab is held; the rest of the time the panel keeps to the goal and the current step
+	var step := t.step if t.has_tasks() else -1
+	if step != _task_step:
+		_task_step = step
+		_task_since = Time.get_ticks_msec()
+	var full := Time.get_ticks_msec() - _task_since < 12000 or Input.is_action_pressed("tasks") or g.state != "play"
 	var rows := []  # [badge text, badge fill, badge ring, small label, text, text colour, alpha, kind]
 	var none := Color(0, 0, 0, 0)
 	var gdone := g.fed >= goal
@@ -394,7 +405,7 @@ func _draw_tasks(g: Game, H: float) -> void:
 		if ci >= 0:
 			rows.append([str(t.step + 1), CHEESE, CHEESE, "Step %d of %d" % [t.step + 1, t.chain.size()], Keys.text(str(t.chain[ci].text)), INK, 1.0, "cur"])
 			var hint := Keys.text(str(t.chain[ci].get("hint", "")))
-			if Settings.hints and hint != "":
+			if Settings.hints and hint != "" and full:
 				rows.append(["", none, none, "", hint, Color(CHEESE.r, CHEESE.g, CHEESE.b, 0.8), 1.0, "hint"])
 		elif not gdone:
 			var rescue := false
@@ -402,16 +413,22 @@ func _draw_tasks(g: Game, H: float) -> void:
 				if pp.lost(): rescue = true
 			var m := "Rescue your pup first: walk up to them." if rescue else "All tasks done. Bring the rest of the food home!"
 			rows.append(["✔", CHEESE, CHEESE, "", m, INK, 1.0, "cur"])
+	var folded := 0
 	for i in t.side.size():
 		if not t.side_visible(i):
 			continue
 		if t.side_done.has(i) or t.side_failed.has(i):
 			continue  # done/failed side tasks flash in the announcements above, then leave the list
+		if not full:
+			folded += 1
+			continue
 		elif t.side[i].type == "keep":
 			# a rule for the whole night: nothing to wait for, it counts when the night ends
 			rows.append(["…", none, SAFE, "Side · counts when you finish the night", Keys.text(str(t.side[i].text)) + " (so far, so good)", Color(0.78, 0.92, 0.7), 1.0, ""])
 		else:
 			rows.append(["", none, SAFE, "Side", Keys.text(str(t.side[i].text)), Color(0.78, 0.92, 0.7), 1.0, ""])
+	if folded > 0:
+		rows.append(["", none, none, "", "%d side task%s · hold %s" % [folded, "" if folded == 1 else "s", Keys.label("tasks")], Color(0.78, 0.92, 0.7, 0.7), 1.0, "hint"])
 	for i in t.secret.size():
 		if t.secret_done.has(i):
 			rows.append(["★", Color(0.91, 0.72, 0.29), Color(0.91, 0.72, 0.29), "Secret", str(t.secret[i].text), INK, 1.0, ""])
