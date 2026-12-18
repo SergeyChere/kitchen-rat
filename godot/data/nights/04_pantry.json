@@ -190,6 +190,14 @@
     "arg": "can",
     "n": 0,
     "reveal": -1
+   },
+   {
+    "text": "Zip down the clothes line",
+    "hint": "Climb the crate stairs, stand under the clothes peg and press F. Space lets go early: from up there that’s a long drop.",
+    "type": "flag",
+    "arg": "zip",
+    "n": 0,
+    "reveal": -1
    }
   ],
   "secret": [
@@ -485,5 +493,21 @@
     "M"
    ]
   ]
- }
+ },
+ "ziplines": [
+  {
+   "a": [
+    360,
+    172,
+    158,
+    120
+   ],
+   "b": [
+    175,
+    520,
+    27,
+    0
+   ]
+  }
+ ]
 }

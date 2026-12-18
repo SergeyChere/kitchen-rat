@@ -279,6 +279,14 @@
     "arg": "sock",
     "n": 0,
     "reveal": 3
+   },
+   {
+    "text": "Crash the wind-up car into the block tower",
+    "hint": "Walk up to the toy car and press F: W/S drive, A/D steer, Space hops out. The crash is loud, so mind the sleeping cat.",
+    "type": "flag",
+    "arg": "tower",
+    "n": 0,
+    "reveal": -1
    }
   ],
   "secret": [
@@ -525,5 +533,18 @@
     "M"
    ]
   ]
- }
+ },
+ "toycars": [
+  {
+   "x": 880,
+   "y": 250,
+   "yaw": 270
+  }
+ ],
+ "towers": [
+  {
+   "x": 640,
+   "y": 250
+  }
+ ]
 }
